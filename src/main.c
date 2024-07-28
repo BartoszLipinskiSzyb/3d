@@ -30,11 +30,9 @@ void drawPoints() {
 }
 
 void drawLines() {
-    Node *curr_node = RingBuffer_get(lines, 0);
     for (int i = 0; i < lines->length; ++i) {
         Line *curr_line  = (Line*)RingBuffer_get(lines, i);
         DrawLine(curr_line->start->x, curr_line->start->y, curr_line->end->x, curr_line->end->y, RED);
-        curr_node = curr_node->next;
     }
 }
 
@@ -58,14 +56,14 @@ void testing(){
 #define CUBE_LINES_AMOUNT 12
 int main() {
     Point *cubePoints[] = {
-        Point_new(0, 0, 0),
-        Point_new(0, 0, 1),
-        Point_new(0, 1, 0),
-        Point_new(0, 1, 1),
-        Point_new(1, 0, 0),
-        Point_new(1, 0, 1),
-        Point_new(1, 1, 0),
-        Point_new(1, 1, 1),
+        Point_new(100, 300, 0),
+        Point_new(200, 200, 1),
+        Point_new(100, 100, 0),
+        Point_new(200, 0, 1),
+        Point_new(400, 300, 0),
+        Point_new(500, 200, 1),
+        Point_new(400, 100, 0),
+        Point_new(500, 0, 1),
     };
 
     points = RingBuffer_new(8, sizeof(Point));
@@ -87,7 +85,7 @@ int main() {
     };
 
     lines = RingBuffer_new(1, sizeof(Line));
-    lines = RingBuffer_appendArr(lines, (void*)cubeLines, 1);
+    lines = RingBuffer_appendArr(lines, (void*)cubeLines, CUBE_LINES_AMOUNT);
 
     srand(time(NULL));
 
@@ -103,8 +101,6 @@ int main() {
             Point *p = (Point*)RingBuffer_get(points, 0);
             ++p->x;
             /* p->y = pow(2.0, p->x); */
-            p->y = sqrt(9.0);
-
             draw();
 
         EndDrawing();
