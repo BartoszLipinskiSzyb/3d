@@ -9,6 +9,11 @@ Node *Node_new(void *value, size_t val_size){
     return node;
 }
 
+void Node_destroy(Node *node) {
+    free(node->val);
+    free(node);
+}
+
 LL *LL_new() {
     LL *ll = malloc(sizeof(LL));
     ll->len = 0;
