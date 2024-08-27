@@ -1,3 +1,6 @@
+#ifndef RINGBUF_H
+#define RINGBUF_H
+
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -34,3 +37,5 @@ void RingBuffer_print(RingBuffer* rb);
 void RingBuffer_printRaw(RingBuffer* rb);
 
 RingBuffer* RingBuffer_appendArr(RingBuffer* rb, void** arr, int arr_size);
+
+#endif

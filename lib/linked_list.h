@@ -1,3 +1,6 @@
+#ifndef LINKEDLIST_H
+#define LINKEDLIST_H
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stddef.h>
@@ -42,3 +45,5 @@ int LL_indexOf(LL *ll, void *value);
 int LL_remove(LL *ll, void *value);
 
 void LL_print(LL *ll);
+
+#endif

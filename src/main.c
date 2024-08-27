@@ -3,7 +3,6 @@
 #include <stdio.h>
 #include <time.h>
 #include <stdlib.h>
-#include "../lib/linked_list.h"
 #include "../lib/3dengine_typedefs.h"
 #include "../lib/ringbuf.h"
 #include "../lib/matrix.h"
@@ -14,6 +13,8 @@ static const int window_height = 600;
 RingBuffer *points;
 RingBuffer *renderedPoints;
 RingBuffer *lines;
+
+Camera3D camera;
 
 Line *Line_newIdx(RingBuffer *points, int startIdx, int endIdx) {
     Line *l = Line_new((Point*)RingBuffer_get(points, startIdx), (Point*)RingBuffer_get(points, endIdx));
@@ -37,9 +38,16 @@ void drawLines() {
 void renderPoints() {
     for (int pointIdx = 0; pointIdx < points->length; ++pointIdx) {
         Point *currPoint = (Point*)RingBuffer_get(points, pointIdx);
-        double pointMatrix[] = {currPoint->x, currPoint->y, currPoint->z, 1};
+        double *pointMatrix = (double*)currPoint;
 
-        Matrix_mul(Matrix_TRANSLATION, pointMatrix);
+        double matrix[4][4] = Matrix_IDENTITY;
+
+        matrix[0][0] = 1.000;
+        matrix[1][1] = 1.001;
+        matrix[2][2] = 1.000;
+        matrix[3][3] = 1.000;
+
+        Matrix_mul(matrix, pointMatrix);
     }
 }
 
@@ -66,10 +74,10 @@ void testing(){
 
     double pos[4] = {1, 2, 3, 1};
 
-    double *res = Matrix_mul(arr1, pos);
+    Matrix_mul(arr1, pos);
 
     for (int i = 0; i < 4; ++i){
-        printf("%f ", res[i]);
+        printf("%f ", pos[i]);
     }
     printf("\n");
 
@@ -128,7 +136,7 @@ int main() {
             ClearBackground(RAYWHITE);
                 
             Point *p = (Point*)RingBuffer_get(points, 0);
-            ++p->x;
+            /* ++p->x; */
             /* p->y = pow(2.0, p->x); */
             renderPoints();
             draw();
