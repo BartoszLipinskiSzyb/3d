@@ -11,6 +11,8 @@ project(
   VERSION 1.0
   LANGUAGES C)
 
+# add_compile_definitions(RELEASE)
+
 # If you set any CMAKE_ variables, that can go here.
 # (But usually don't do this, except maybe for C++ standard)
 
@@ -24,6 +26,7 @@ project(
 # Output libname matches target name, with the usual extensions on your system
 add_library(linked_list lib/linked_list.c lib/linked_list.h)
 add_library(ringbuf lib/ringbuf.c lib/ringbuf.h)
+add_library(matrix lib/matrix.c lib/matrix.h)
 
 # Your-external "mylib", add GLOBAL if the imported library is located in directories above the current.
 add_library( RayLib SHARED IMPORTED )
@@ -37,7 +40,7 @@ add_executable(3d src/main.c)
 
 # Make sure you link your targets with this command. It can also link libraries and
 # even flags, so linking a target that does not exist will not give a configure-time error.
-target_link_libraries(3d PRIVATE linked_list ringbuf RayLib)
+target_link_libraries(3d PRIVATE linked_list ringbuf matrix RayLib)
 
 if ( UNIX )
 set( CMAKE_CXX_FLAGS_DEBUG_INIT "-fstack-protector" )

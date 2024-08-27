@@ -1,4 +1,3 @@
-#include <math.h>
 #include <raylib.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -7,11 +6,13 @@
 #include "../lib/linked_list.h"
 #include "../lib/3dengine_typedefs.h"
 #include "../lib/ringbuf.h"
+#include "../lib/matrix.h"
 
 static const int window_width = 800;
 static const int window_height = 600;
 
 RingBuffer *points;
+RingBuffer *renderedPoints;
 RingBuffer *lines;
 
 Line *Line_newIdx(RingBuffer *points, int startIdx, int endIdx) {
@@ -21,10 +22,7 @@ Line *Line_newIdx(RingBuffer *points, int startIdx, int endIdx) {
 
 void drawPoints() {
     for (int i = 0; i < points->length; ++i) {
-        // TODO: optimize traversing
         Point p = *(Point*)RingBuffer_get(points, i);
-        /* printf("Point at: %f %f\n", p.x, p.y); */
-        //DrawPoint3D(*(Point*)RingBuffer_get(points, i), RED);
         DrawLine(p.x, p.y, p.x + 1, p.y + 1, BLUE);
     }
 }
@@ -36,25 +34,56 @@ void drawLines() {
     }
 }
 
+void renderPoints() {
+    for (int pointIdx = 0; pointIdx < points->length; ++pointIdx) {
+        Point *currPoint = (Point*)RingBuffer_get(points, pointIdx);
+        double pointMatrix[] = {currPoint->x, currPoint->y, currPoint->z, 1};
+
+        Matrix_mul(Matrix_TRANSLATION, pointMatrix);
+    }
+}
+
 void draw() {
-    drawPoints();
+    /* drawPoints(); */
     drawLines();
 }
 
+#ifndef RELEASE
 void testing(){
-    RingBuffer *rb = RingBuffer_new(8, sizeof(uint32_t));
-    int a = 0x42;
-    RingBuffer_push(rb, &a);
-    int b = 0x69;
-    RingBuffer_push(rb, &b);
-    RingBuffer_print(rb);
+    /* RingBuffer *rb = RingBuffer_new(8, sizeof(uint32_t)); */
+    /* int a = 0x42; */
+    /* RingBuffer_push(rb, &a); */
+    /* int b = 0x69; */
+    /* RingBuffer_push(rb, &b); */
+    /* RingBuffer_print(rb); */
+
+    double arr1[4][4] = {
+        {1, 0, 0, 0},
+        {0, 1, 0, 0},
+        {0, 0, 1, 0},
+        {0, 0, 0, 1},
+    };
+
+    double pos[4] = {1, 2, 3, 1};
+
+    double *res = Matrix_mul(arr1, pos);
+
+    for (int i = 0; i < 4; ++i){
+        printf("%f ", res[i]);
+    }
+    printf("\n");
 
     printf("\nFINISHED TESTING\n");
 }
+#endif
 
 #define CUBE_POINTS_AMOUNT 8
 #define CUBE_LINES_AMOUNT 12
 int main() {
+#ifndef RELEASE
+    testing();
+#endif
+
     Point *cubePoints[] = {
         Point_new(100, 300, 0),
         Point_new(200, 200, 1),
@@ -101,6 +130,7 @@ int main() {
             Point *p = (Point*)RingBuffer_get(points, 0);
             ++p->x;
             /* p->y = pow(2.0, p->x); */
+            renderPoints();
             draw();
 
         EndDrawing();
