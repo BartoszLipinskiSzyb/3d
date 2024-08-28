@@ -11,7 +11,7 @@ project(
   VERSION 1.0
   LANGUAGES C)
 
-# add_compile_definitions(RELEASE)
+add_compile_definitions(RELEASE)
 
 # If you set any CMAKE_ variables, that can go here.
 # (But usually don't do this, except maybe for C++ standard)

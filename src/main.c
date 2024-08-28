@@ -1,6 +1,7 @@
 #include <raylib.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 #include <stdlib.h>
 #include "../lib/3dengine_typedefs.h"
@@ -10,9 +11,11 @@
 static const int window_width = 800;
 static const int window_height = 600;
 
-RingBuffer *points;
+RingBuffer *pointsWorldSpace;
+RingBuffer *pointsScreenSpace;
 RingBuffer *renderedPoints;
 RingBuffer *lines;
+RingBuffer *objects;
 
 Camera3D camera;
 
@@ -21,39 +24,50 @@ Line *Line_newIdx(RingBuffer *points, int startIdx, int endIdx) {
     return l;
 }
 
-void drawPoints() {
+void drawPoints(RingBuffer *points) {
     for (int i = 0; i < points->length; ++i) {
         Point p = *(Point*)RingBuffer_get(points, i);
         DrawLine(p.x, p.y, p.x + 1, p.y + 1, BLUE);
     }
 }
 
-void drawLines() {
+void drawLines(RingBuffer *lines) {
     for (int i = 0; i < lines->length; ++i) {
         Line *curr_line  = (Line*)RingBuffer_get(lines, i);
         DrawLine(curr_line->start->x, curr_line->start->y, curr_line->end->x, curr_line->end->y, RED);
     }
 }
 
-void renderPoints() {
-    for (int pointIdx = 0; pointIdx < points->length; ++pointIdx) {
-        Point *currPoint = (Point*)RingBuffer_get(points, pointIdx);
-        double *pointMatrix = (double*)currPoint;
+void renderObject(Object3D *object) {
+#ifndef RELEASE
+    printf("Rendering object %s\n", object->id);
+#endif
+    for (int pointIdx = 0; pointIdx < object->points->length; ++pointIdx) {
+        Point *currPoint = (Point*)RingBuffer_get(object->points, pointIdx);
+        double pointMatrix[4];
+        memcpy(pointMatrix, currPoint, sizeof(double) * 4);
 
         double matrix[4][4] = Matrix_IDENTITY;
 
-        matrix[0][0] = 1.000;
-        matrix[1][1] = 1.001;
-        matrix[2][2] = 1.000;
-        matrix[3][3] = 1.000;
+        matrix[0][3] = 0;
+        matrix[1][3] = 0;
+        matrix[2][3] = 0;
 
         Matrix_mul(matrix, pointMatrix);
+
+        drawPoints(object->points);
+        drawLines(object->lines);
+
+        // divide all components by w (normalize vector)
+        /* for (int i = 0; i < 3; ++i) { */
+        /*     pointMatrix[i] /= pointMatrix[3]; */
+        /* } */
     }
 }
 
 void draw() {
     /* drawPoints(); */
-    drawLines();
+    /* drawLines(); */
 }
 
 #ifndef RELEASE
@@ -103,26 +117,32 @@ int main() {
         Point_new(500, 0, 1),
     };
 
-    points = RingBuffer_new(8, sizeof(Point));
-    points = RingBuffer_appendArr(points, (void*)cubePoints, CUBE_POINTS_AMOUNT);
+    pointsWorldSpace = RingBuffer_new(8, sizeof(Point));
+    pointsWorldSpace = RingBuffer_appendArr(pointsWorldSpace, (void*)cubePoints, CUBE_POINTS_AMOUNT);
 
     Line *cubeLines[] = {
-        Line_newIdx(points, 0, 1),
-        Line_newIdx(points, 4, 5),
-        Line_newIdx(points, 0, 4),
-        Line_newIdx(points, 1, 5),
-        Line_newIdx(points, 0, 2),
-        Line_newIdx(points, 4, 6),
-        Line_newIdx(points, 5, 7),
-        Line_newIdx(points, 1, 3),
-        Line_newIdx(points, 2, 6),
-        Line_newIdx(points, 6, 7),
-        Line_newIdx(points, 2, 3),
-        Line_newIdx(points, 3, 7),
+        Line_newIdx(pointsWorldSpace, 0, 1),
+        Line_newIdx(pointsWorldSpace, 4, 5),
+        Line_newIdx(pointsWorldSpace, 0, 4),
+        Line_newIdx(pointsWorldSpace, 1, 5),
+        Line_newIdx(pointsWorldSpace, 0, 2),
+        Line_newIdx(pointsWorldSpace, 4, 6),
+        Line_newIdx(pointsWorldSpace, 5, 7),
+        Line_newIdx(pointsWorldSpace, 1, 3),
+        Line_newIdx(pointsWorldSpace, 2, 6),
+        Line_newIdx(pointsWorldSpace, 6, 7),
+        Line_newIdx(pointsWorldSpace, 2, 3),
+        Line_newIdx(pointsWorldSpace, 3, 7),
     };
 
     lines = RingBuffer_new(1, sizeof(Line));
     lines = RingBuffer_appendArr(lines, (void*)cubeLines, CUBE_LINES_AMOUNT);
+
+    Object3D *cube3D;
+    cube3D = Object3D_new(pointsWorldSpace, lines, "cube");
+
+    objects = RingBuffer_new(1, sizeof(Object3D));
+    RingBuffer_push(objects, (void*)cube3D);
 
     srand(time(NULL));
 
@@ -135,10 +155,12 @@ int main() {
 
             ClearBackground(RAYWHITE);
                 
-            Point *p = (Point*)RingBuffer_get(points, 0);
+            Point *p = (Point*)RingBuffer_get(pointsWorldSpace, 0);
             /* ++p->x; */
             /* p->y = pow(2.0, p->x); */
-            renderPoints();
+            for (int i = 0; i < objects->length; ++i) {
+                renderObject((Object3D*)RingBuffer_get(objects, i));
+            }
             draw();
 
         EndDrawing();

@@ -4,6 +4,7 @@
 #include <raylib.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include "ringbuf.h"
 
 typedef struct point {
@@ -35,14 +36,17 @@ Line *Line_new(Point *start, Point *end) {
 }
 
 typedef struct object3d {
+    char *id;
     RingBuffer *points;
     RingBuffer *lines;
 } Object3D;
 
-Object3D *Object3D_new(RingBuffer *points, RingBuffer *lines) {
+Object3D *Object3D_new(RingBuffer *points, RingBuffer *lines, const char *id) {
     Object3D *o = malloc(sizeof(Object3D));
     o->points = points;
     o->lines = lines;
+    o->id = malloc(strlen(id));
+    memcpy(o->id, id, strlen(id));
     return o;
 }
 
