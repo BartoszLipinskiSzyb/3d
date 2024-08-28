@@ -3,6 +3,7 @@
 
 #include <raylib.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "ringbuf.h"
@@ -37,6 +38,12 @@ Line *Line_new(Point *start, Point *end) {
     return l;
 }
 
+Line *Line_newIdx(RingBuffer *points, int startIdx, int endIdx) {
+    Line *l = Line_new((Point*)RingBuffer_get(points, startIdx), (Point*)RingBuffer_get(points, endIdx));
+    return l;
+}
+
+
 typedef struct object3d {
     char *id;
     RingBuffer *points;
@@ -52,6 +59,17 @@ Object3D *Object3D_new(RingBuffer *points, RingBuffer *lines, const char *id) {
     o->id = malloc(strlen(id) + 1);
     memcpy(o->id, id, strlen(id) + 1);
     return o;
+}
+
+Object3D *Object3D_getById(RingBuffer *rb, const char* id) {
+    for (int i = 0; i < rb->length; ++i) {
+        Object3D *currObj = (Object3D*)RingBuffer_get(rb, i);
+        if (strcmp(id, currObj->id) == 0) {
+            return currObj;
+        }
+    }
+    printf("Warning: Object with id %s not found!\n", id);
+    return NULL;
 }
 
 #endif

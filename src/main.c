@@ -19,11 +19,6 @@ RingBuffer *objects;
 
 Camera3D camera;
 
-Line *Line_newIdx(RingBuffer *points, int startIdx, int endIdx) {
-    Line *l = Line_new((Point*)RingBuffer_get(points, startIdx), (Point*)RingBuffer_get(points, endIdx));
-    return l;
-}
-
 void drawPoints(RingBuffer *points) {
     for (int i = 0; i < points->length; ++i) {
         Point p = *(Point*)RingBuffer_get(points, i);
@@ -144,6 +139,8 @@ int main() {
     objects = RingBuffer_new(1, sizeof(Object3D));
     RingBuffer_push(objects, (void*)cube3D);
 
+    RingBuffer_print(lines);
+
     srand(time(NULL));
 
     SetTargetFPS(60);
@@ -161,6 +158,9 @@ int main() {
             for (int i = 0; i < objects->length; ++i) {
                 renderObject((Object3D*)RingBuffer_get(objects, i));
             }
+
+            ((Point*)RingBuffer_get(Object3D_getById(objects, "cube")->points, 0))->x += 1;
+
             draw();
 
         EndDrawing();
