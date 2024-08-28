@@ -30,8 +30,10 @@ typedef struct line {
 
 Line *Line_new(Point *start, Point *end) {
     Line *l = malloc(sizeof(Line));
-    l->start = start;
-    l->end = end;
+    l->start = malloc(sizeof(Point));
+    memcpy(l->start, start, sizeof(Point));
+    l->end = malloc(sizeof(Point));
+    memcpy(l->end, end, sizeof(Point));
     return l;
 }
 
@@ -43,10 +45,12 @@ typedef struct object3d {
 
 Object3D *Object3D_new(RingBuffer *points, RingBuffer *lines, const char *id) {
     Object3D *o = malloc(sizeof(Object3D));
-    o->points = points;
-    o->lines = lines;
-    o->id = malloc(strlen(id));
-    memcpy(o->id, id, strlen(id));
+    o->points = malloc(sizeof(RingBuffer));
+    memcpy(o->points, points, sizeof(RingBuffer));
+    o->lines = malloc(sizeof(RingBuffer));
+    memcpy(o->lines, lines, sizeof(RingBuffer));
+    o->id = malloc(strlen(id) + 1);
+    memcpy(o->id, id, strlen(id) + 1);
     return o;
 }
 
