@@ -52,13 +52,34 @@ typedef struct object3d {
 
 Object3D *Object3D_new(RingBuffer *points, RingBuffer *lines, const char *id) {
     Object3D *o = malloc(sizeof(Object3D));
+
     o->points = malloc(sizeof(RingBuffer));
     memcpy(o->points, points, sizeof(RingBuffer));
+
     o->lines = malloc(sizeof(RingBuffer));
     memcpy(o->lines, lines, sizeof(RingBuffer));
+    for (int i = 0; i < lines->length; ++i) {
+        Line *tempLine = (Line*)RingBuffer_get(lines, i);
+        RingBuffer_set(o->lines, i, (void*)Line_new(tempLine->start, tempLine->end));
+    }
+
     o->id = malloc(strlen(id) + 1);
     memcpy(o->id, id, strlen(id) + 1);
+
+    memset(points, 0, sizeof(RingBuffer));
+    free(points);
+    memset(lines, 0, sizeof(RingBuffer));
+    free(lines);
+
     return o;
+}
+
+Object3D *Object3D_newDirect(Point *points, int pointsCount, Line *lines, int linesCount, const char *id) {
+    Object3D *o = malloc(sizeof(Object3D));
+
+    o->lines = RingBuffer_new(1, sizeof(Line));
+
+    return NULL;
 }
 
 Object3D *Object3D_getById(RingBuffer *rb, const char* id) {

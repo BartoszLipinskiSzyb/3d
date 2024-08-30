@@ -133,13 +133,15 @@ int main() {
     lines = RingBuffer_new(1, sizeof(Line));
     lines = RingBuffer_appendArr(lines, (void*)cubeLines, CUBE_LINES_AMOUNT);
 
+    RingBuffer_print(lines);
+
     Object3D *cube3D;
     cube3D = Object3D_new(pointsWorldSpace, lines, "cube");
 
+    RingBuffer_print(cube3D->lines);
     objects = RingBuffer_new(1, sizeof(Object3D));
     RingBuffer_push(objects, (void*)cube3D);
 
-    RingBuffer_print(lines);
 
     srand(time(NULL));
 
@@ -152,7 +154,6 @@ int main() {
 
             ClearBackground(RAYWHITE);
                 
-            Point *p = (Point*)RingBuffer_get(pointsWorldSpace, 0);
             /* ++p->x; */
             /* p->y = pow(2.0, p->x); */
             for (int i = 0; i < objects->length; ++i) {
