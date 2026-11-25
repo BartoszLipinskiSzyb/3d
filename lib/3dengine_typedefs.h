@@ -31,10 +31,8 @@ typedef struct line {
 
 Line *Line_new(Point *start, Point *end) {
     Line *l = malloc(sizeof(Line));
-    l->start = malloc(sizeof(Point));
-    memcpy(l->start, start, sizeof(Point));
-    l->end = malloc(sizeof(Point));
-    memcpy(l->end, end, sizeof(Point));
+    l->start = start;
+    l->end = end;
     return l;
 }
 
