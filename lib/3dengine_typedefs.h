@@ -13,6 +13,8 @@ typedef struct point {
     double y;
     double z;
     double w;
+    double screenX;
+    double screenY;
 } Point;
 
 Point *Point_new(double x, double y, double z) {
@@ -20,7 +22,9 @@ Point *Point_new(double x, double y, double z) {
     p->x = x;
     p->y = y;
     p->z = z;
-    p->w = 1;
+    p->w = 1.0f;
+    p->screenX = -1.0f;
+    p->screenY = -1.0f;
     return p;
 }
 
@@ -46,6 +50,8 @@ typedef struct object3d {
     char *id;
     RingBuffer *points;
     RingBuffer *lines;
+    Transform transform;
+    bool needsUpdate;
 } Object3D;
 
 Object3D *Object3D_new(RingBuffer *points, RingBuffer *lines, const char *id) {
@@ -60,6 +66,16 @@ Object3D *Object3D_new(RingBuffer *points, RingBuffer *lines, const char *id) {
         Line *tempLine = (Line*)RingBuffer_get(lines, i);
         RingBuffer_set(o->lines, i, (void*)Line_new(tempLine->start, tempLine->end));
     }
+
+    o->transform.translation.x = 0.0f;
+    o->transform.translation.y = 0.0f;
+    o->transform.translation.z = 0.0f;
+
+    o->transform.rotation.x = 0.0f;
+    o->transform.rotation.y = 0.0f;
+    o->transform.rotation.z = 0.0f;
+
+    o->needsUpdate = true;
 
     o->id = malloc(strlen(id) + 1);
     memcpy(o->id, id, strlen(id) + 1);

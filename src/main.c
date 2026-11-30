@@ -1,3 +1,4 @@
+#include <math.h>
 #include <raylib.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -19,6 +20,9 @@ RingBuffer *objects;
 
 Camera3D camera;
 
+#define SCREEN_OFFSET_X 300
+#define SCREEN_OFFSET_Y 300
+
 void drawPoints(RingBuffer *points) {
     for (int i = 0; i < points->length; ++i) {
         Point p = *(Point*)RingBuffer_get(points, i);
@@ -29,7 +33,7 @@ void drawPoints(RingBuffer *points) {
 void drawLines(RingBuffer *lines) {
     for (int i = 0; i < lines->length; ++i) {
         Line *curr_line  = (Line*)RingBuffer_get(lines, i);
-        DrawLine(curr_line->start->x, curr_line->start->y, curr_line->end->x, curr_line->end->y, RED);
+        DrawLine(curr_line->start->screenX, curr_line->start->screenY, curr_line->end->screenX, curr_line->end->screenY, RED);
     }
 }
 
@@ -39,25 +43,47 @@ void renderObject(Object3D *object) {
 #endif
     for (int pointIdx = 0; pointIdx < object->points->length; ++pointIdx) {
         Point *currPoint = (Point*)RingBuffer_get(object->points, pointIdx);
-        double pointMatrix[4];
-        memcpy(pointMatrix, currPoint, sizeof(double) * 4);
+        double pm[4]; // point matrix
+        memcpy(pm, currPoint, sizeof(double) * 4);
 
-        double matrix[4][4] = Matrix_IDENTITY;
+        // transform shift position start
+        double m[4][4] = Matrix_IDENTITY;
 
-        matrix[0][3] = 0;
-        matrix[1][3] = 0;
-        matrix[2][3] = 0;
+        m[0][3] = object->transform.translation.x;
+        m[1][3] = object->transform.translation.y;
+        m[2][3] = object->transform.translation.z;
 
-        Matrix_mul(matrix, pointMatrix);
+        Matrix_mul(m, pm);
 
-        drawPoints(object->points);
-        drawLines(object->lines);
+        // rotate start
+        m[0][3] = 0;
+        m[1][3] = 0;
+        m[2][3] = 0;
+        // now we have identity matrix
+        
+        Quaternion r = object->transform.rotation;
+        double cx = cos(r.x);
+        double cy = cos(r.y);
+        double cz = cos(r.z);
+        double sx = sin(r.x);
+        double sy = sin(r.y);
+        double sz = sin(r.z);
+        
+        m[0][0] = cz*cy; m[0][1] = cz*sy*sx-sz*cx; m[0][2] = cz*sy*cx;
+        m[1][0] = sz*cy; m[1][1] = sz*sy*sx+cz*cx; m[1][2] = sz*sy*cx-cz*sx;
+        m[2][0] = -sy;   m[2][1] = cy*sx;          m[2][2] = cy*cx;
 
-        // divide all components by w (normalize vector)
-        /* for (int i = 0; i < 3; ++i) { */
-        /*     pointMatrix[i] /= pointMatrix[3]; */
-        /* } */
+        Matrix_mul(m, pm);
+        // rotate end
+
+        currPoint->screenX = pm[0] + SCREEN_OFFSET_X;
+        currPoint->screenY = pm[1] + SCREEN_OFFSET_Y;
+
+        // drawPoints(object->points);
+        DrawCircle(currPoint->screenX, currPoint->screenY, 2.0f, BLUE);
+
     }
+    drawLines(object->lines);
 }
 
 void draw() {
@@ -102,14 +128,14 @@ int main() {
 #endif
 
     Point *cubePoints[] = {
-        Point_new(100, 300, 0),
-        Point_new(200, 200, 1),
-        Point_new(100, 100, 0),
-        Point_new(200, 0, 1),
-        Point_new(400, 300, 0),
-        Point_new(500, 200, 1),
-        Point_new(400, 100, 0),
-        Point_new(500, 0, 1),
+        Point_new(-50, -50, -50),
+        Point_new( 50, -50, -50),
+        Point_new( 50,  50, -50),
+        Point_new(-50,  50, -50),
+        Point_new(-50, -50,  50),
+        Point_new( 50, -50,  50),
+        Point_new( 50,  50,  50),
+        Point_new(-50,  50,  50),
     };
 
     pointsWorldSpace = RingBuffer_new(8, sizeof(Point));
@@ -117,16 +143,16 @@ int main() {
 
     Line *cubeLines[] = {
         Line_newIdx(pointsWorldSpace, 0, 1),
+        Line_newIdx(pointsWorldSpace, 1, 2),
+        Line_newIdx(pointsWorldSpace, 2, 3),
+        Line_newIdx(pointsWorldSpace, 3, 0),
         Line_newIdx(pointsWorldSpace, 4, 5),
+        Line_newIdx(pointsWorldSpace, 5, 6),
+        Line_newIdx(pointsWorldSpace, 6, 7),
+        Line_newIdx(pointsWorldSpace, 7, 4),
         Line_newIdx(pointsWorldSpace, 0, 4),
         Line_newIdx(pointsWorldSpace, 1, 5),
-        Line_newIdx(pointsWorldSpace, 0, 2),
-        Line_newIdx(pointsWorldSpace, 4, 6),
-        Line_newIdx(pointsWorldSpace, 5, 7),
-        Line_newIdx(pointsWorldSpace, 1, 3),
         Line_newIdx(pointsWorldSpace, 2, 6),
-        Line_newIdx(pointsWorldSpace, 6, 7),
-        Line_newIdx(pointsWorldSpace, 2, 3),
         Line_newIdx(pointsWorldSpace, 3, 7),
     };
 
@@ -142,6 +168,7 @@ int main() {
     objects = RingBuffer_new(1, sizeof(Object3D));
     RingBuffer_push(objects, (void*)cube3D);
 
+    Object3D* ob = Object3D_getById(objects, "cube");
 
     srand(time(NULL));
 
@@ -157,11 +184,19 @@ int main() {
             /* ++p->x; */
             /* p->y = pow(2.0, p->x); */
             for (int i = 0; i < objects->length; ++i) {
-                renderObject((Object3D*)RingBuffer_get(objects, i));
+                Object3D* o = (Object3D*)RingBuffer_get(objects, i);
+                if (o->needsUpdate) {
+                    renderObject(o);
+                    o->needsUpdate = false;
+                }
+                drawPoints(o->points);
+                drawLines(o->lines);
             }
 
-            ((Point*)RingBuffer_get(Object3D_getById(objects, "cube")->points, 0))->x += 1;
-
+            ob->transform.rotation.x += 0.04;
+            ob->transform.rotation.y += 0.04;
+            ob->needsUpdate = true;
+            
             draw();
 
         EndDrawing();
