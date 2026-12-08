@@ -48,5 +48,5 @@ elseif( WIN32 )
 set( CMAKE_CXX_FLAGS_DEBUG_INIT "/GS" )
 endif()
 
-add_compile_options(-fsanitize=address)
+add_compile_options(-fsanitize=address -ggdb)
 add_link_options(-fsanitize=address)

@@ -51,6 +51,9 @@ typedef struct object3d {
     RingBuffer *points;
     RingBuffer *lines;
     Transform transform;
+    Vector3 speed;
+    Vector3 angularSpeed;
+    float mass;
     bool needsUpdate;
 } Object3D;
 
@@ -67,13 +70,10 @@ Object3D *Object3D_new(RingBuffer *points, RingBuffer *lines, const char *id) {
         RingBuffer_set(o->lines, i, (void*)Line_new(tempLine->start, tempLine->end));
     }
 
-    o->transform.translation.x = 0.0f;
-    o->transform.translation.y = 0.0f;
-    o->transform.translation.z = 0.0f;
-
-    o->transform.rotation.x = 0.0f;
-    o->transform.rotation.y = 0.0f;
-    o->transform.rotation.z = 0.0f;
+    o->transform.translation = (Vector3){0};
+    o->transform.rotation = (Quaternion){0};
+    o->speed = (Vector3){0};
+    o->angularSpeed = (Vector3){0};
 
     o->needsUpdate = true;
 
@@ -115,9 +115,7 @@ void Object3D_shift(Object3D *o, Vector3 *v) {
 }
 
 void Object3D_setPosition(Object3D *o, Vector3 pos) {
-    o->transform.translation.x = pos.x;
-    o->transform.translation.y = pos.y;
-    o->transform.translation.z = pos.z;
+    o->transform.translation = pos;
     o->needsUpdate = true;
 }
 
@@ -129,10 +127,27 @@ void Object3D_rotate(Object3D *o, Vector3 *v) {
 }
 
 void Object3D_setRotation(Object3D *o, Vector3 rot) {
-    o->transform.rotation.x = rot.x;
-    o->transform.rotation.y = rot.y;
-    o->transform.rotation.z = rot.z;
+    o->transform.rotation = (Quaternion){rot.x, rot.y, rot.z, 0.0f};
     o->needsUpdate = true;
 }
+
+void Object3D_setSpeed(Object3D *o, Vector3 speed) {
+    o->speed = speed;
+}
+
+void Object3D_setAngularSpeed(Object3D *o, Vector3 angularSpeed) {
+    o->angularSpeed = angularSpeed;
+}
+
+void Object3D_timeStep(Object3D *o) {
+    Object3D_rotate(o, &(o->angularSpeed));
+    Object3D_shift(o, &(o->speed));
+}
+
+typedef struct cameraProp {
+    float f;
+    float n;
+    float fov;
+} CameraProp;
 
 #endif

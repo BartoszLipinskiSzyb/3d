@@ -13,15 +13,17 @@ static const int window_width = 800;
 static const int window_height = 600;
 
 RingBuffer *pointsWorldSpace;
-RingBuffer *pointsScreenSpace;
-RingBuffer *renderedPoints;
 RingBuffer *lines;
 RingBuffer *objects;
 
 double perspectiveMatrix[4][4] = Matrix_IDENTITY;
 
-#define SCREEN_OFFSET_X 300
-#define SCREEN_OFFSET_Y 300
+int SCREEN_OFFSET_X = 300;
+int SCREEN_OFFSET_Y = 300;
+
+#define CROSSHAIR_LENGTH 20
+#define MOVEMENT_SPEED 5.0f
+#define ROTATION_SPEED 0.05f
 
 void drawPoints(RingBuffer *points) {
     for (int i = 0; i < points->length; ++i) {
@@ -97,17 +99,71 @@ void draw() {
     /* drawLines(); */
 }
 
-void setProjectionMatrix() {
-    float fovDeg = 20;
-    float f = 3.0f; // camera far clipping plane
-    float n = 0.1f; // camera near clipping plane
-    float S = 1.0f / (tan((fovDeg * PI) / 360.0f));
+void renderCameraInfo(CameraProp *c) {
+    DrawText(TextFormat("fov: %f\nf: %f\nn: %f", c->fov, c->f, c->n), 0, 0, 20, RED);
+}
+
+void drawHUD() {
+    DrawLine(SCREEN_OFFSET_X - CROSSHAIR_LENGTH, SCREEN_OFFSET_Y, SCREEN_OFFSET_X + CROSSHAIR_LENGTH, SCREEN_OFFSET_Y, BLACK);
+    DrawLine(SCREEN_OFFSET_X, SCREEN_OFFSET_Y - CROSSHAIR_LENGTH, SCREEN_OFFSET_X, SCREEN_OFFSET_Y + CROSSHAIR_LENGTH, BLACK);
+}
+
+void setProjectionMatrix(CameraProp *c) {
+    float S = 1.0f / (tan((c->fov * PI) / 360.0f));
     perspectiveMatrix[0][0] = S;
     perspectiveMatrix[1][1] = S;
     perspectiveMatrix[2][3] = -1.0f;
-    perspectiveMatrix[2][2] = -(f/(f-n));
-    perspectiveMatrix[3][2] = -((f*n)/(f-n));
+    perspectiveMatrix[2][2] = -(c->f/(c->f-c->n));
+    perspectiveMatrix[3][2] = -((c->f*c->n)/(c->f-c->n));
     perspectiveMatrix[3][3] = 0;
+}
+
+typedef enum {
+    KEYBINDING_SET,         // joystick input
+    KEYBINDING_INCREMENT,   // slider input
+    KEYBINDING_EXECUTE      // executing value as void function
+} KeyBindingType;
+
+typedef struct keyBinding {
+    const char *id;
+    KeyboardKey keyUp;
+    KeyboardKey keyDown;
+    void* value;
+    float defaultValue;
+    float increment;
+    KeyBindingType type;
+} KeyBinding;
+
+RingBuffer* keyBindings;
+void executeKeyBindings() {
+    for (int i = 0; i < keyBindings->length; ++i) {
+        KeyBinding* bind = (KeyBinding*)RingBuffer_get(keyBindings, i);
+
+        if (bind->type == KEYBINDING_EXECUTE) {
+            if (IsKeyDown(bind->keyUp)) {
+                ((void(*)())bind->value)();
+            }
+            continue;
+        }
+
+        if (IsKeyDown(bind->keyUp)) {
+            if (bind->type == KEYBINDING_INCREMENT) {
+                *((float*)(bind->value)) += bind->increment;
+            } else if (bind->type == KEYBINDING_SET) {
+                *((float*)(bind->value)) = bind->increment;
+            }
+        } else if (IsKeyDown(bind->keyDown)) {
+            if (bind->type == KEYBINDING_INCREMENT) {
+                *((float*)(bind->value)) += -bind->increment;
+            } else if (bind->type == KEYBINDING_SET) {
+                *((float*)(bind->value)) = -bind->increment;
+            }
+        } else {
+            if (bind->type == KEYBINDING_SET) {
+                *((float*)(bind->value)) = bind->defaultValue;
+            }
+        }
+    }
 }
 
 #ifndef RELEASE
@@ -139,8 +195,14 @@ void testing(){
 }
 #endif
 
+void test() {
+    // DrawCircle(300, 300, 20, GREEN);
+    printf("Działa!");
+}
+
 #define CUBE_POINTS_AMOUNT 8
 #define CUBE_LINES_AMOUNT 12
+
 int main() {
 #ifndef RELEASE
     testing();
@@ -194,24 +256,63 @@ int main() {
     SetTargetFPS(60);
     InitWindow(window_width, window_height, "Gierka");
 
-    AutomationEventList aeList = LoadAutomationEventList(0);
-    SetAutomationEventList(&aeList);
+    // AutomationEventList aeList = LoadAutomationEventList(0);
+    // SetAutomationEventList(&aeList);
+    // StartAutomationEventRecording();
 
-    setProjectionMatrix();
-    Object3D_setPosition(ob, (Vector3){.x = 0, .y = 0, .z = -3000});
-    Object3D_setRotation(ob, (Vector3){.x = 0.1, .y = 0.1, .z = 0.1});
-    Vector3 speed = {.x = 0, .y = 0, .z = 10};
-    Vector3 angularSpeed = {.x = 0.0f, .y = 0.03, .z = 0.04};
+    CameraProp camera = {.f = 20.0f, .n = 0.1f, .fov = PI};
+    setProjectionMatrix(&camera);
+
+    Object3D_setPosition(ob, (Vector3){.x = 0, .y = 0, .z = -130});
+    Object3D_setRotation(ob, (Vector3){.x = 0, .y = 0, .z = 0});
+
+    keyBindings = RingBuffer_new(8, sizeof(KeyBinding));
+
+    KeyBinding rotX = {.keyUp = KEY_UP, .keyDown = KEY_DOWN, .value = &(ob->angularSpeed.x), .increment = ROTATION_SPEED, .type = KEYBINDING_SET, .defaultValue = 0.0f};
+    RingBuffer_push(keyBindings, &rotX);
+    KeyBinding rotY = {.keyUp = KEY_RIGHT, .keyDown = KEY_LEFT, .value = &(ob->angularSpeed.y), .increment = ROTATION_SPEED, .type = KEYBINDING_SET, .defaultValue = 0.0f};
+    RingBuffer_push(keyBindings, &rotY);
+    KeyBinding rotZ = {.keyUp = KEY_PAGE_DOWN, .keyDown = KEY_PAGE_UP, .value = &(ob->angularSpeed.z), .increment = ROTATION_SPEED, .type = KEYBINDING_SET, .defaultValue = 0.0f};
+    RingBuffer_push(keyBindings, &rotZ);
+
+    KeyBinding speedX = {.keyUp = KEY_J, .keyDown = KEY_K, .value = &(ob->speed.x), .increment = MOVEMENT_SPEED, .type = KEYBINDING_SET, .defaultValue = 0.0f};
+    RingBuffer_push(keyBindings, &speedX);
+    KeyBinding speedY = {.keyUp = KEY_L, .keyDown = KEY_H, .value = &(ob->speed.y), .increment = MOVEMENT_SPEED, .type = KEYBINDING_SET, .defaultValue = 0.0f};
+    RingBuffer_push(keyBindings, &speedY);
+    KeyBinding speedZ = {.keyUp = KEY_N, .keyDown = KEY_M, .value = &(ob->speed.z), .increment = MOVEMENT_SPEED, .type = KEYBINDING_SET, .defaultValue = 0.0f};
+    RingBuffer_push(keyBindings, &speedZ);
+
+    KeyBinding zero = {.keyUp = KEY_ZERO, .value = test, .type = KEYBINDING_EXECUTE};
+    RingBuffer_push(keyBindings, &zero);
+
+    KeyBinding changeFov = {.keyUp = KEY_Q, .keyDown = KEY_A, .value = &(camera.fov), .increment = 0.1f, .type = KEYBINDING_INCREMENT};
+    RingBuffer_push(keyBindings, &changeFov);
 
     while (!WindowShouldClose()) {
+        SCREEN_OFFSET_X = GetRenderWidth() / 2;
+        SCREEN_OFFSET_Y = GetRenderHeight() / 2;
+
         BeginDrawing();
+            // if (IsKeyDown(KEY_ZERO)) {
+            //     ob->transform.translation = (Vector3){0};
+            //     ob->transform.translation.z = -130;
+            //     ob->transform.rotation = (Quaternion){0};
+            // }
+
+            // TODO skip execute key bindings when no key was pressed
+            executeKeyBindings();
+            setProjectionMatrix(&camera);
 
             ClearBackground(RAYWHITE);
-                
+
+            drawHUD();
+            renderCameraInfo(&camera);
+
             /* ++p->x; */
             /* p->y = pow(2.0, p->x); */
             for (int i = 0; i < objects->length; ++i) {
                 Object3D* o = (Object3D*)RingBuffer_get(objects, i);
+                Object3D_timeStep(o);
                 if (o->needsUpdate) {
                     renderObject(o);
                     o->needsUpdate = false;
@@ -219,11 +320,6 @@ int main() {
                 drawPoints(o->points);
                 drawLines(o->lines);
             }
-
-            if (ob->transform.translation.z < -100) {
-                Object3D_shift(ob, &speed);
-            }
-            Object3D_rotate(ob, &angularSpeed);
             
             draw();
 
