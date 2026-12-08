@@ -29,6 +29,12 @@ void Matrix_mul(double transformMatrix[4][4], double positionMatrix[4]) {
         }
     }
 
+    if (positionMatrix[3] != 0 && positionMatrix[3] != 1) {
+        positionMatrix[0] /= positionMatrix[3];
+        positionMatrix[1] /= positionMatrix[3];
+        positionMatrix[2] /= positionMatrix[3];
+    }
+
 #ifndef RELEASE
     printf("Resulting matrix:\n");
     for (int i = 0; i < 4; ++i) {

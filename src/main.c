@@ -18,7 +18,7 @@ RingBuffer *renderedPoints;
 RingBuffer *lines;
 RingBuffer *objects;
 
-Camera3D camera;
+double perspectiveMatrix[4][4] = Matrix_IDENTITY;
 
 #define SCREEN_OFFSET_X 300
 #define SCREEN_OFFSET_Y 300
@@ -46,21 +46,9 @@ void renderObject(Object3D *object) {
         double pm[4]; // point matrix
         memcpy(pm, currPoint, sizeof(double) * 4);
 
-        // transform shift position start
         double m[4][4] = Matrix_IDENTITY;
 
-        m[0][3] = object->transform.translation.x;
-        m[1][3] = object->transform.translation.y;
-        m[2][3] = object->transform.translation.z;
-
-        Matrix_mul(m, pm);
-
-        // rotate start
-        m[0][3] = 0;
-        m[1][3] = 0;
-        m[2][3] = 0;
-        // now we have identity matrix
-        
+        // rotation
         Quaternion r = object->transform.rotation;
         double cx = cos(r.x);
         double cy = cos(r.y);
@@ -74,21 +62,52 @@ void renderObject(Object3D *object) {
         m[2][0] = -sy;   m[2][1] = cy*sx;          m[2][2] = cy*cx;
 
         Matrix_mul(m, pm);
+
+        // transform shift position start
+        m[0][0] = 1; m[0][1] = 0; m[0][2] = 0;
+        m[1][0] = 0; m[1][1] = 1; m[1][2] = 0;
+        m[2][0] = 0; m[2][1] = 0; m[2][2] = 1;
+
+        m[0][3] = object->transform.translation.x;
+        m[1][3] = object->transform.translation.y;
+        m[2][3] = object->transform.translation.z;
+
+        Matrix_mul(m, pm);
+
         // rotate end
+        
+        // perspective start
+        Matrix_mul(perspectiveMatrix, pm);
+        // perspective end
 
         currPoint->screenX = pm[0] + SCREEN_OFFSET_X;
         currPoint->screenY = pm[1] + SCREEN_OFFSET_Y;
+        // printf("%f %f %f %f\n", pm[0], pm[1], pm[2], pm[3]);
 
         // drawPoints(object->points);
         DrawCircle(currPoint->screenX, currPoint->screenY, 2.0f, BLUE);
 
     }
+    // printf("\n");
     drawLines(object->lines);
 }
 
 void draw() {
     /* drawPoints(); */
     /* drawLines(); */
+}
+
+void setProjectionMatrix() {
+    float fovDeg = 20;
+    float f = 3.0f; // camera far clipping plane
+    float n = 0.1f; // camera near clipping plane
+    float S = 1.0f / (tan((fovDeg * PI) / 360.0f));
+    perspectiveMatrix[0][0] = S;
+    perspectiveMatrix[1][1] = S;
+    perspectiveMatrix[2][3] = -1.0f;
+    perspectiveMatrix[2][2] = -(f/(f-n));
+    perspectiveMatrix[3][2] = -((f*n)/(f-n));
+    perspectiveMatrix[3][3] = 0;
 }
 
 #ifndef RELEASE
@@ -173,8 +192,16 @@ int main() {
     srand(time(NULL));
 
     SetTargetFPS(60);
-
     InitWindow(window_width, window_height, "Gierka");
+
+    AutomationEventList aeList = LoadAutomationEventList(0);
+    SetAutomationEventList(&aeList);
+
+    setProjectionMatrix();
+    Object3D_setPosition(ob, (Vector3){.x = 0, .y = 0, .z = -3000});
+    Object3D_setRotation(ob, (Vector3){.x = 0.1, .y = 0.1, .z = 0.1});
+    Vector3 speed = {.x = 0, .y = 0, .z = 10};
+    Vector3 angularSpeed = {.x = 0.0f, .y = 0.03, .z = 0.04};
 
     while (!WindowShouldClose()) {
         BeginDrawing();
@@ -193,9 +220,10 @@ int main() {
                 drawLines(o->lines);
             }
 
-            ob->transform.rotation.x += 0.04;
-            ob->transform.rotation.y += 0.04;
-            ob->needsUpdate = true;
+            if (ob->transform.translation.z < -100) {
+                Object3D_shift(ob, &speed);
+            }
+            Object3D_rotate(ob, &angularSpeed);
             
             draw();
 

@@ -107,4 +107,32 @@ Object3D *Object3D_getById(RingBuffer *rb, const char* id) {
     return NULL;
 }
 
+void Object3D_shift(Object3D *o, Vector3 *v) {
+    o->transform.translation.x += v->x;
+    o->transform.translation.y += v->y;
+    o->transform.translation.z += v->z;
+    o->needsUpdate = true;
+}
+
+void Object3D_setPosition(Object3D *o, Vector3 pos) {
+    o->transform.translation.x = pos.x;
+    o->transform.translation.y = pos.y;
+    o->transform.translation.z = pos.z;
+    o->needsUpdate = true;
+}
+
+void Object3D_rotate(Object3D *o, Vector3 *v) {
+    o->transform.rotation.x += v->x;
+    o->transform.rotation.y += v->y;
+    o->transform.rotation.z += v->z;
+    o->needsUpdate = true;
+}
+
+void Object3D_setRotation(Object3D *o, Vector3 rot) {
+    o->transform.rotation.x = rot.x;
+    o->transform.rotation.y = rot.y;
+    o->transform.rotation.z = rot.z;
+    o->needsUpdate = true;
+}
+
 #endif
