@@ -133,3 +133,10 @@ RingBuffer* RingBuffer_appendArr(RingBuffer *rb, void **arr, int arr_size) {
     }
     return rb;
 }
+
+RingBuffer* RingBuffer_appendArrCopy(RingBuffer *rb, void* arr, int arr_size) {
+    for (int i = 0; i < arr_size; i += rb->val_size) {
+        rb = RingBuffer_push(rb, &arr[i]);
+    }
+    return rb;
+}
