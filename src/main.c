@@ -1,5 +1,6 @@
 #include <math.h>
 #include <raylib.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -40,7 +41,7 @@ static void addPoint(float x, float y, float z) {
 }
 
 static void addLine(int a, int b) {
-    Line *l = Line_newIdx(pointsSphere, a, b);
+    Line *l = Line_newIdx(pointsSphere, (Index2){a, b});
     linesSphere = RingBuffer_push(linesSphere, l);
 }
 
@@ -88,8 +89,8 @@ void createSphere(void) {
 
 void drawPoints(RingBuffer *points) {
     for (int i = 0; i < points->length; ++i) {
-        Point p = *(Point*)RingBuffer_get(points, i);
-        DrawLine(p.x, p.y, p.x + 1, p.y + 1, BLUE);
+        Point* p = (Point*)RingBuffer_get(points, i);
+        DrawLine(p->screenX, p->screenY, p->screenX + 1, p->screenY + 1, BLUE);
     }
 }
 
@@ -136,7 +137,6 @@ void renderObject(Object3D *object) {
         m[2][3] = object->transform.translation.z;
 
         Matrix_mul(m, pm);
-
         // rotate end
         
         // perspective start
@@ -145,19 +145,7 @@ void renderObject(Object3D *object) {
 
         currPoint->screenX = pm[0] + SCREEN_OFFSET_X;
         currPoint->screenY = pm[1] + SCREEN_OFFSET_Y;
-        // printf("%f %f %f %f\n", pm[0], pm[1], pm[2], pm[3]);
-
-        // drawPoints(object->points);
-        DrawCircle(currPoint->screenX, currPoint->screenY, 2.0f, BLUE);
-
     }
-    // printf("\n");
-    drawLines(object->lines);
-}
-
-void draw() {
-    /* drawPoints(); */
-    /* drawLines(); */
 }
 
 void renderCameraInfo(CameraProp *c) {
@@ -266,79 +254,65 @@ void test() {
 
 #define COUNT(x) sizeof(x)/sizeof(x[0])
 
+Object3D* createGeometry(const char* name, size_t pointCount, Vector3 points[pointCount], size_t lineCount, Index2 lines[lineCount]) {
+    RingBuffer* pointsRb = RingBuffer_new(pointCount, sizeof(Point));
+    RingBuffer* linesRb = RingBuffer_new(lineCount, sizeof(Line));
+
+    for (int i = 0; i < pointCount; ++i) {
+        pointsRb = RingBuffer_push(pointsRb, Point_new_fromVector(points[i]));
+    }
+
+    for (int i = 0; i < lineCount; ++i) {
+        linesRb = RingBuffer_push(linesRb, Line_newIdx(pointsRb, lines[i]));
+    }
+
+    Object3D* geometry = Object3D_new(pointsRb, linesRb, name);
+    objects = RingBuffer_push(objects, geometry);
+
+    return geometry;
+}
+
 void createCube() {
-    pointsCube = RingBuffer_new(CUBE_POINTS_AMOUNT, sizeof(Point));
-    linesCube = RingBuffer_new(CUBE_LINES_AMOUNT, sizeof(Line));
-
-    Point *cubePoints[] = {
-        Point_new(-50, -50, -50),
-        Point_new( 50, -50, -50),
-        Point_new( 50,  50, -50),
-        Point_new(-50,  50, -50),
-        Point_new(-50, -50,  50),
-        Point_new( 50, -50,  50),
-        Point_new( 50,  50,  50),
-        Point_new(-50,  50,  50),
+    Vector3 points[] = {
+        {-50, -50, -50},
+        {50, -50, -50},
+        {50,  50, -50},
+        {-50,  50, -50},
+        {-50, -50,  50},
+        {50, -50,  50},
+        {50,  50,  50},
+        {-50,  50,  50},
+    };
+    Index2 lines[] = {
+        {0, 1},
+        {1, 2},
+        {2, 3},
+        {3, 0},
+        {4, 5},
+        {5, 6},
+        {6, 7},
+        {7, 4},
+        {0, 4},
+        {1, 5},
+        {2, 6},
+        {3, 7},
     };
 
-    pointsCube = RingBuffer_appendArr(pointsCube, (void**)cubePoints, COUNT(cubePoints));
+    Object3D* cube = createGeometry("cube", COUNT(points), points, COUNT(lines), lines);
 
-    Line *cubeLines[] = {
-        Line_newIdx(pointsCube, 0, 1),
-        Line_newIdx(pointsCube, 1, 2),
-        Line_newIdx(pointsCube, 2, 3),
-        Line_newIdx(pointsCube, 3, 0),
-        Line_newIdx(pointsCube, 4, 5),
-        Line_newIdx(pointsCube, 5, 6),
-        Line_newIdx(pointsCube, 6, 7),
-        Line_newIdx(pointsCube, 7, 4),
-        Line_newIdx(pointsCube, 0, 4),
-        Line_newIdx(pointsCube, 1, 5),
-        Line_newIdx(pointsCube, 2, 6),
-        Line_newIdx(pointsCube, 3, 7),
-    };
+    Vector3 p = {100,200,-100};
+    RingBuffer_push(cube->points, Point_new_fromVector(p));
+    Index2 i = {0, 12};
+    RingBuffer_push(cube->lines, Line_newIdx(cube->points, i));
 
-    linesCube = RingBuffer_appendArr(linesCube, (void**)cubeLines, COUNT(cubeLines));
-
-    Object3D* cube = Object3D_new(pointsCube, linesCube, "cube");
-    objects = RingBuffer_push(objects, cube);
-
-    Object3D_setPosition(cube, (Vector3){.x = 100, .y = 0, .z = -130});
-    Object3D_setRotation(cube, (Vector3){.x = 0, .y = 0, .z = 0});
+    Object3D_setPosition(Object3D_getById(objects, "cube"), (Vector3){.x = 0, .y = 0, .z = -130});
 }
 
 void createPyramid() {
-    pointsPyramid = RingBuffer_new(1, sizeof(Point));
-    linesPyramid = RingBuffer_new(1, sizeof(Line));
+    // createGeometry("pyramid", , size_t pointCount, Index2 lines, size_t lineCount)
 
-    Point *pyramidPoints[] = {
-        Point_new(-25, -25, -15),
-        Point_new(-25,  25, -15),
-        Point_new( 25,  25, -15),
-        Point_new( 25, -25, -15),
-        Point_new(  0,   0,  15),
-    };
-
-    pointsPyramid = RingBuffer_appendArr(pointsPyramid, (void**)pyramidPoints, COUNT(pyramidPoints));
-
-    Line *pyramidLines[] = {
-        Line_newIdx(pointsPyramid, 0, 1),
-        Line_newIdx(pointsPyramid, 1, 2),
-        Line_newIdx(pointsPyramid, 2, 3),
-        Line_newIdx(pointsPyramid, 3, 0),
-        Line_newIdx(pointsPyramid, 0, 4),
-        Line_newIdx(pointsPyramid, 1, 4),
-        Line_newIdx(pointsPyramid, 2, 4),
-        Line_newIdx(pointsPyramid, 3, 4),
-    };
-
-    linesPyramid = RingBuffer_appendArr(linesPyramid, (void**)pyramidLines, COUNT(pyramidLines));
-
-    Object3D* pyramid = Object3D_new(pointsPyramid, linesPyramid, "pyramid");
-    objects = RingBuffer_push(objects, pyramid);
-
-    Object3D_setPosition(pyramid, (Vector3){-100, 0, -200});
-    Object3D_setAngularSpeed(pyramid, (Vector3){0, 0.01f, 0});
+    // Object3D_setPosition(pyramid, (Vector3){-100, 0, -200});
+    // Object3D_setAngularSpeed(pyramid, (Vector3){0, 0.01f, 0});
 }
 
 int main() {
@@ -347,12 +321,12 @@ int main() {
 #endif
     objects = RingBuffer_new(1, sizeof(Object3D));
     createCube();
-    createPyramid();
-    createSphere();
+    // createPyramid();
+    // createSphere();
 
     srand(time(NULL));
     // Object3D* ob = RingBuffer_get(objects, rand() % objects->length);
-    Object3D* ob = Object3D_getById(objects, "sphere");
+    Object3D* ob = Object3D_getById(objects, "cube");
 
     SetTargetFPS(60);
     InitWindow(window_width, window_height, "Gierka");
@@ -411,8 +385,6 @@ int main() {
                 drawLines(o->lines);
             }
             
-            draw();
-
         EndDrawing();
     }
 

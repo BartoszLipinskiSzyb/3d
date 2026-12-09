@@ -34,7 +34,7 @@ void* RingBuffer_deque(RingBuffer* rb);
 
 void RingBuffer_print(RingBuffer* rb);
 
-void RingBuffer_printRaw(RingBuffer* rb);
+// void RingBuffer_printRaw(RingBuffer* rb);
 
 RingBuffer* RingBuffer_appendArr(RingBuffer* rb, void** arr, int arr_size);
 RingBuffer* RingBuffer_appendArrCopy(RingBuffer* rb, void* arr, int arr_size);

@@ -28,6 +28,17 @@ Point *Point_new(double x, double y, double z) {
     return p;
 }
 
+Point *Point_new_fromVector(Vector3 v) {
+    Point *p = malloc(sizeof(Point));
+    p->x = v.x;
+    p->y = v.y;
+    p->z = v.z;
+    p->w = 1.0f;
+    p->screenX = -1.0f;
+    p->screenY = -1.0f;
+    return p;
+}
+
 typedef struct line {
     Point *start;
     Point *end;
@@ -40,8 +51,13 @@ Line *Line_new(Point *start, Point *end) {
     return l;
 }
 
-Line *Line_newIdx(RingBuffer *points, int startIdx, int endIdx) {
-    Line *l = Line_new((Point*)RingBuffer_get(points, startIdx), (Point*)RingBuffer_get(points, endIdx));
+typedef struct index2 {
+    int x;
+    int y;
+} Index2;
+
+Line *Line_newIdx(RingBuffer *points, Index2 i) {
+    Line *l = Line_new((Point*)RingBuffer_get(points, i.x), (Point*)RingBuffer_get(points, i.y));
     return l;
 }
 
@@ -104,6 +120,7 @@ Object3D *Object3D_getById(RingBuffer *rb, const char* id) {
         }
     }
     printf("Warning: Object with id %s not found!\n", id);
+    exit(-1);
     return NULL;
 }
 
